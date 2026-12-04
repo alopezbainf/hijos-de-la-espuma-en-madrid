@@ -165,7 +165,8 @@
       const f = fileInput.files[0];
       if (f) {
         const blob = await resizeImage(f, 640);
-        const path = Date.now() + "-" + Math.random().toString(36).slice(2, 10) + ".jpg";
+        const rnd = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
+        const path = Date.now() + "-" + rnd + ".jpg";
         const up = await sb.storage.from("photos").upload(path, blob, { contentType: "image/jpeg", upsert: false });
         if (up.error) throw up.error;
         photo_url = sb.storage.from("photos").getPublicUrl(path).data.publicUrl;
@@ -178,7 +179,11 @@
       celebrate();
     } catch (err) {
       console.error(err);
-      setMsg("Algo ha fallado 😵 Prueba otra vez (o con otra foto).", true);
+      const m = String((err && (err.message || err.code)) || "");
+      if (err && err.code === "23505") setMsg("Ese nombre ya tiene carta. ¿Te estás intentando colar dos veces, pillín? 👀", true);
+      else if (/Demasiadas/.test(m)) setMsg("Tranqui, fiera: demasiadas inscripciones seguidas. Espera un minuto ⏳", true);
+      else if (/completa/.test(m)) setMsg("La lista está completa. Habla con el organizador 📞", true);
+      else setMsg("Algo ha fallado 😵 Prueba otra vez (o con otra foto).", true);
     } finally {
       submitBtn.disabled = false;
     }

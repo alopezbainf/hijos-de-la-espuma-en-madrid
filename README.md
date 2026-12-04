@@ -1,8 +1,8 @@
-# 🪩 Finde de locos en Madrid · Operación Las Ventas
+# 😁 Hijos de la Espuma en Madrid · Operación Las Ventas
 
 Web para convencer al grupo de ir al **Hivernacle Pop Up Club** (Maceo Plex, Live Las Ventas, 30/01/2027).
 
-- Web: https://alopezbainf.github.io/escapada-madrid/
+- Web: https://alopezbainf.github.io/hijos-de-la-espuma-en-madrid/
 - Estática (HTML/CSS/JS, sin build), servida por GitHub Pages.
 - Inscripciones y fotos en Supabase (plan gratuito): tabla `participants` y bucket `photos`. El esquema está en `supabase.sql`.
 

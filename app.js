@@ -45,10 +45,6 @@
     });
   });
 
-  // ---------- WhatsApp share ----------
-  const shareText = "😁 HIJOS DE LA ESPUMA EN MADRID · 30 ENE\nHivernacle con Maceo Plex en Las Ventas + finde juntos.\nApúntate aquí y deja tu carta 👇\n" + location.href.split("#")[0];
-  byId("share").href = "https://wa.me/?text=" + encodeURIComponent(shareText);
-
   // ---------- Participants (Supabase) ----------
   const cfg = window.APP_CONFIG || {};
   const counter = byId("counter"), cardsEl = byId("cards"), form = byId("signup");

@@ -42,6 +42,7 @@ h2 { font-size: clamp(2rem, 6vw, 3.4rem); line-height: 1.05; margin-bottom: 1rem
 .b1 { width: 55vmax; height: 55vmax; background: var(--violet); top: -20vmax; right: -15vmax; }
 .b2 { width: 40vmax; height: 40vmax; background: var(--pink); bottom: -18vmax; left: -12vmax; animation-delay: -4s; opacity: .35; }
 @keyframes float { to { transform: translate(-4vmax, 5vmax) scale(1.1); } }
+.hero > * { max-width: 100%; }
 .kicker { text-transform: uppercase; letter-spacing: .2em; font-size: .78rem; color: var(--lime); margin: 0 0 1rem; }
 .title { font-size: clamp(3.4rem, 15vw, 9.5rem); line-height: .9; text-transform: uppercase; }
 .title .line { display: block; }
@@ -51,6 +52,11 @@ h2 { font-size: clamp(2rem, 6vw, 3.4rem); line-height: 1.05; margin-bottom: 1rem
   animation: shine 6s linear infinite;
 }
 @keyframes shine { to { background-position: 300% 0; } }
+.title .emoji {
+  font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+  color: #fff; -webkit-text-fill-color: initial; background: none;
+  font-size: .8em; vertical-align: .05em;
+}
 .subtitle { font-size: clamp(1rem, 3.4vw, 1.35rem); margin: 1.2rem 0 2rem; color: var(--ink); max-width: 40ch; }
 .subtitle em { color: var(--muted); }
 

@@ -162,12 +162,26 @@
   </main>
 
   <footer class="footer">
-    <p>Hecho con cariño y bombo a 125 BPM · Web no oficial, solo para convencer a los amigos.</p>
+    <p>Hecho con cariño y bombo a 125 BPM · Web no oficial, solo para convencer a los chavales.</p>
   </footer>
+
+  <dialog id="leave-modal" class="modal" aria-labelledby="leave-title">
+    <div class="modal-box">
+      <p class="modal-emoji" aria-hidden="true">🐔</p>
+      <h3 id="leave-title">¿Te cagas?</h3>
+      <p>Vas a romper la carta de <b id="leave-name"></b>. Si te rajas, la alineación titular te lo recordará toda la vida.</p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" id="leave-no">No, yo voy 💪</button>
+        <button type="button" class="btn btn-ghost" id="leave-yes">Sí, me rajo</button>
+      </div>
+      <p class="modal-msg" id="leave-msg" role="status"></p>
+    </div>
+  </dialog>
 
   <template id="card-tpl">
     <article class="card">
       <div class="card-inner">
+        <button type="button" class="card-delete" hidden aria-label="Desapuntarme" title="Desapuntarme">✕</button>
         <div class="card-photo"><img alt="" loading="lazy"><span class="card-initials"></span></div>
         <div class="card-body">
           <span class="card-num"></span>

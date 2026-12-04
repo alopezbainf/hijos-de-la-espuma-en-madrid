@@ -15,3 +15,7 @@ Cambia `index.html`, haz commit y push: Pages se actualiza en 1 o 2 minutos.
 
 ## Ojo
 Los proyectos gratuitos de Supabase se pausan tras unos 7 días sin actividad. Si pasa, entra en el panel y pulsa "Restore": es gratis.
+
+## Desapuntarse
+Cada carta lleva una llave secreta que solo se guarda en el movil/navegador de quien la creo (localStorage). Solo ahi aparece la X para borrarla, con modal de confirmacion. En la base de datos solo se guarda el hash SHA-256 de la llave, que nadie puede leer. Si alguien se apunto desde otro dispositivo, el organizador la borra desde Supabase.
+

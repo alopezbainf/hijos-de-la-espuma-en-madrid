@@ -98,3 +98,39 @@ create policy "photos_upload" on storage.objects
     and public.photos_quota_ok()
   );
 update storage.buckets set file_size_limit = 1048576, allowed_mime_types = array['image/jpeg'] where id = 'photos';
+
+-- =====================================================================
+-- DESAPUNTARSE: solo quien creo la carta (tiene la llave secreta en su movil)
+-- =====================================================================
+alter table public.participants add column if not exists delete_token_hash text
+  check (delete_token_hash is null or delete_token_hash ~ '^[0-9a-f]{64}$');
+
+-- El publico ya no puede leer la tabla entera: solo las columnas visibles (el hash queda oculto)
+revoke select on public.participants from anon, authenticated;
+grant select (id, created_at, full_name, quote, photo_url) on public.participants to anon, authenticated;
+grant insert (full_name, quote, photo_url, delete_token_hash) on public.participants to anon, authenticated;
+
+create or replace function public.delete_participant(p_id uuid, p_token text) returns boolean
+language plpgsql security definer set search_path = public, extensions as $$
+declare v_photo text;
+begin
+  if p_token is null or char_length(p_token) <> 64 then return false; end if;
+  delete from public.participants
+   where id = p_id
+     and delete_token_hash is not null
+     and delete_token_hash = encode(extensions.digest(p_token, 'sha256'), 'hex')
+  returning photo_url into v_photo;
+  if not found then return false; end if;
+  if v_photo is not null then
+    perform set_config('storage.allow_delete_query', 'true', true);
+    delete from storage.objects
+     where bucket_id = 'photos'
+       and name = regexp_replace(v_photo, '^.*/photos/', '');
+  end if;
+  return true;
+end $$;
+revoke all on function public.delete_participant(uuid, text) from public;
+grant execute on function public.delete_participant(uuid, text) to anon, authenticated;
+
+-- Realtime: que el borrado llegue a todos con el id
+alter table public.participants replica identity default;

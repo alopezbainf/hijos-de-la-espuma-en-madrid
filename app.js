@@ -50,15 +50,21 @@
   const counter = byId("counter"), cardsEl = byId("cards"), form = byId("signup");
   const formMsg = byId("form-msg"), submitBtn = byId("submit-btn"), preview = byId("preview");
   const tpl = byId("card-tpl");
+  const COLS = "id,created_at,full_name,quote,photo_url";
+  const KEYS_STORE = "hde-delete-keys";
   let sb = null;
-  const seen = new Set();
-  let count = 0;
+  let rows = [];
+
+  // Llaves para desapuntarse: solo se guardan en el movil de quien creo la carta
+  function getKeys() { try { return JSON.parse(localStorage.getItem(KEYS_STORE)) || {}; } catch { return {}; } }
+  function setKey(id, token) { const k = getKeys(); if (token) k[id] = token; else delete k[id]; try { localStorage.setItem(KEYS_STORE, JSON.stringify(k)); } catch {} }
 
   if (cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && window.supabase) {
     sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
     load();
     sb.channel("participants-feed")
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "participants" }, (p) => addCard(p.new, true))
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "participants" }, (p) => upsertRow(p.new))
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "participants" }, (p) => removeRow(p.old && p.old.id))
       .subscribe();
   } else {
     counter.textContent = "Inscripciones aún no activas 🔧";
@@ -67,47 +73,65 @@
 
   async function load() {
     const timer = setTimeout(() => { counter.textContent = "Esto está tardando… recarga en un rato 🙏"; }, 10000);
-    const { data, error } = await sb.from("participants").select("*").order("created_at", { ascending: true });
+    const { data, error } = await sb.from("participants").select(COLS).order("created_at", { ascending: true });
     clearTimeout(timer);
     if (error) { counter.textContent = "No se han podido cargar los participantes 😵"; console.error(error); return; }
-    data.forEach((row) => addCard(row, false));
+    rows = data || [];
+    render();
+  }
+
+  function upsertRow(row) {
+    if (!row || !row.id || rows.some((r) => r.id === row.id)) return;
+    rows.push({ id: row.id, created_at: row.created_at, full_name: row.full_name, quote: row.quote, photo_url: row.photo_url });
+    rows.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+    render(row.id);
+  }
+
+  function removeRow(id) {
+    if (!id) return;
+    const before = rows.length;
+    rows = rows.filter((r) => r.id !== id);
+    if (rows.length !== before) render();
+  }
+
+  function render(newId) {
+    const keys = getKeys();
+    cardsEl.replaceChildren();
+    rows.forEach((row, i) => {
+      const node = tpl.content.firstElementChild.cloneNode(true);
+      if (row.id !== newId) node.style.animation = "none";
+      node.querySelector(".card-num").textContent = "#" + String(i + 1).padStart(2, "0");
+      node.querySelector(".card-name").textContent = row.full_name;
+      node.querySelector(".card-quote").textContent = row.quote;
+      const img = node.querySelector(".card-photo img");
+      const initials = node.querySelector(".card-initials");
+      if (row.photo_url && /^https:\/\//.test(row.photo_url)) {
+        img.src = row.photo_url;
+        img.alt = "Foto de " + row.full_name;
+        img.onerror = () => { img.hidden = true; initials.textContent = initialsOf(row.full_name); };
+      } else {
+        img.hidden = true;
+        initials.textContent = initialsOf(row.full_name);
+      }
+      const del = node.querySelector(".card-delete");
+      if (keys[row.id]) {
+        del.hidden = false;
+        del.addEventListener("click", (ev) => { ev.stopPropagation(); askDelete(row); });
+      }
+      attachTilt(node);
+      cardsEl.appendChild(node);
+    });
     renderCount();
   }
 
-  function addCard(row, isNew) {
-    if (!row || seen.has(row.id)) return;
-    seen.add(row.id);
-    count++;
-    const node = tpl.content.firstElementChild.cloneNode(true);
-    node.querySelector(".card-num").textContent = "#" + String(count).padStart(2, "0");
-    node.querySelector(".card-name").textContent = row.full_name;
-    node.querySelector(".card-quote").textContent = row.quote;
-    const img = node.querySelector(".card-photo img");
-    const initials = node.querySelector(".card-initials");
-    if (row.photo_url && /^https:\/\//.test(row.photo_url)) {
-      img.src = row.photo_url;
-      img.alt = "Foto de " + row.full_name;
-      img.onerror = () => { img.hidden = true; initials.textContent = initialsOf(row.full_name); };
-    } else {
-      img.hidden = true;
-      initials.textContent = initialsOf(row.full_name);
-    }
-    attachTilt(node);
-    const empty = cardsEl.querySelector(".empty");
-    if (empty) empty.remove();
-    cardsEl.appendChild(node);
-    if (isNew) renderCount();
-  }
-
   function renderCount() {
+    const count = rows.length;
     if (count === 0) {
       counter.textContent = "0 valientes confirmados. Alguien tiene que romper el hielo… 🧊";
-      if (!cardsEl.querySelector(".empty")) {
-        const e = document.createElement("p");
-        e.className = "empty";
-        e.textContent = "Aquí aparecerán las cartas. La primera es la más legendaria.";
-        cardsEl.appendChild(e);
-      }
+      const e = document.createElement("p");
+      e.className = "empty";
+      e.textContent = "Aquí aparecerán las cartas. La primera es la más legendaria.";
+      cardsEl.appendChild(e);
       return;
     }
     const tag =
@@ -119,6 +143,51 @@
     counter.textContent = count + " " + tag;
   }
 
+  // ---------- Modal "¿Te cagas?" ----------
+  const modal = byId("leave-modal"), modalName = byId("leave-name"), modalMsg = byId("leave-msg");
+  const leaveYes = byId("leave-yes"), leaveNo = byId("leave-no");
+  const TAUNTS = [
+    "¿Te cagas? 🐔",
+    "¿En serio te rajas? 🫠",
+    "¿Te vas a perder a Maceo Plex por miedica? 😱",
+  ];
+  let pending = null;
+  function askDelete(row) {
+    pending = row;
+    byId("leave-title").textContent = TAUNTS[Math.floor(Math.random() * TAUNTS.length)];
+    modalName.textContent = row.full_name;
+    modalMsg.textContent = "";
+    leaveYes.disabled = false;
+    if (typeof modal.showModal === "function") modal.showModal(); else modal.setAttribute("open", "");
+  }
+  function closeModal() { pending = null; if (typeof modal.close === "function") modal.close(); else modal.removeAttribute("open"); }
+  leaveNo.addEventListener("click", () => { closeModal(); setMsg("Eso es, ¡valiente! 💪 Tu carta sigue en pie.", false, true); });
+  modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
+  leaveYes.addEventListener("click", async () => {
+    if (!pending) return;
+    const row = pending, token = getKeys()[row.id];
+    leaveYes.disabled = true;
+    modalMsg.textContent = "Rompiendo tu carta… 💔";
+    const { data, error } = await sb.rpc("delete_participant", { p_id: row.id, p_token: token || "" });
+    if (error || data !== true) {
+      console.error(error);
+      modalMsg.textContent = "No se ha podido borrar 😵 Inténtalo otra vez.";
+      leaveYes.disabled = false;
+      return;
+    }
+    setKey(row.id, null);
+    removeRow(row.id);
+    closeModal();
+    setMsg("Te has desapuntado. Gallina 🐔 (pero aún estás a tiempo de volver)", false);
+  });
+
+  async function sha256Hex(text) {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  function randomHex(bytes) {
+    return Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) => b.toString(16).padStart(2, "0")).join("");
+  }
   function initialsOf(name) {
     return String(name).trim().split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase() || "?";
   }
@@ -167,9 +236,12 @@
         if (up.error) throw up.error;
         photo_url = sb.storage.from("photos").getPublicUrl(path).data.publicUrl;
       }
-      const { data, error } = await sb.from("participants").insert({ full_name, quote, photo_url }).select().single();
+      const token = randomHex(32);
+      const delete_token_hash = await sha256Hex(token);
+      const { data, error } = await sb.from("participants").insert({ full_name, quote, photo_url, delete_token_hash }).select(COLS).single();
       if (error) throw error;
-      addCard(data, true);
+      setKey(data.id, token);
+      if (rows.some((r) => r.id === data.id)) render(data.id); else upsertRow(data);
       form.reset(); preview.hidden = true;
       setMsg("¡Dentro! Ya eres oficialmente parte de la Operación Las Ventas 🎉", false, true);
       celebrate();
